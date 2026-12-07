@@ -88,3 +88,16 @@
 .streaming-home .mobile-register>span{color:#c9d7ed}
 .feature-actions .watch-action span{font-variant-emoji:text}
 @media(max-width:800px){.feature-portrait{width:250px;height:340px;bottom:-25px;background-size:1413px auto}.feature-portrait.portrait-0{background-position:calc(50% + 414px) -26px}.feature-portrait.portrait-1{background-position:calc(50% + 190px) -26px}.feature-portrait.portrait-2{background-position:calc(50% - 32px) -26px}.feature-portrait.portrait-3{background-position:calc(50% - 239px) -26px}.feature-portrait.portrait-4{background-position:calc(50% - 477px) -12px}}
+
+/* The daily player replaces the promotional hero. */
+.daily-room{padding:28px 0 34px;background:#080d1b;border-top:0}
+.daily-room .room-heading{margin-bottom:20px;align-items:center}
+.daily-room h1{font-size:clamp(23px,2.6vw,36px);line-height:1.2;letter-spacing:-.7px}
+.daily-room .eyebrow{margin-bottom:8px}
+.daily-room .player-layout{align-items:stretch}
+.daily-room .chat-panel{height:auto;min-height:390px}
+#mobile-room{max-width:900px;margin:auto}
+#daily-video-link{display:block;border:1px solid #ffffff26;border-radius:12px;overflow:hidden;background:#101a2c}
+#daily-thumbnail{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain}
+#daily-video-link span{display:block;text-align:center;padding:15px;background:#16d6c6;color:#052522;font-weight:700}
+@media(max-width:800px){.daily-room{padding:22px 0 28px}.daily-room .room-heading{gap:16px}.daily-room .room-heading .button{min-height:44px}.daily-room .room-help{font-size:14px}}
