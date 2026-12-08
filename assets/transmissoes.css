@@ -101,3 +101,6 @@
 #daily-thumbnail{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain}
 #daily-video-link span{display:block;text-align:center;padding:15px;background:#16d6c6;color:#052522;font-weight:700}
 @media(max-width:800px){.daily-room{padding:22px 0 28px}.daily-room .room-heading{gap:16px}.daily-room .room-heading .button{min-height:44px}.daily-room .room-help{font-size:14px}}
+
+/* Archived broadcasts have no empty live-chat column. */
+.daily-room .player-layout.replay-layout{grid-template-columns:minmax(0,1fr)}

@@ -25,18 +25,25 @@
   }
   function renderRoom(autoplay = false) {
     const b = broadcasts[selectedIndex], day = todayKey(), paired = canEmbedPair();
+    const replay = b.date < day;
     const url = `https://www.youtube.com/watch?v=${b.id}`;
     document.getElementById('room-status').textContent = b.date === day ? 'TRANSMISSÃO DE HOJE' : b.date > day ? 'PRÓXIMO ENCONTRO' : 'REVEJA ESTE ENCONTRO';
     document.getElementById('room-title').textContent = b.title;
     document.getElementById('room-meta').textContent = `${b.name} · ${b.day}/12 · 20h (Brasília)`;
     document.getElementById('room-youtube').href = url;
+    document.getElementById('room-youtube').textContent = replay ? 'Ver gravação no YouTube' : 'Abrir no YouTube';
+    document.querySelector('#daily-video-link span').textContent = replay ? 'Assistir à gravação no YouTube' : 'Assistir e participar do chat no YouTube';
+    document.querySelector('.chat-panel').hidden = replay;
+    document.getElementById('embedded-room').classList.toggle('replay-layout', replay);
+    document.getElementById('replay-note').hidden = !replay;
+    document.getElementById('replay-youtube').href = url;
     document.getElementById('daily-video-link').href = url;
     const image = document.getElementById('daily-thumbnail');
     image.src = `https://i.ytimg.com/vi/${b.id}/maxresdefault.jpg`;
     image.alt = `Transmissão de ${b.name}: ${b.title}`;
     document.getElementById('embedded-room').hidden = !paired;
     document.getElementById('mobile-room').hidden = paired;
-    const key = b.id + ':' + paired;
+    const key = b.id + ':' + paired + ':' + replay;
     if (key === embeddedKey) return;
     embeddedKey = key;
     const videoSlot = document.getElementById('video-slot'), chatSlot = document.getElementById('chat-slot');
@@ -46,7 +53,8 @@
     video.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
     video.allowFullscreen = true;
     const chat = createFrame(`https://www.youtube.com/live_chat?v=${b.id}&embed_domain=${encodeURIComponent(location.hostname)}&dark_theme=1`,`Chat ao vivo: ${b.name}`);
-    videoSlot.replaceChildren(video); chatSlot.replaceChildren(chat);
+    videoSlot.replaceChildren(video);
+    if (!replay) chatSlot.replaceChildren(chat);
   }
   function updateDay() {
     const day = todayKey();
@@ -56,7 +64,7 @@
     document.querySelectorAll('.broadcast-card').forEach((card,index) => {
       const item = broadcasts[index];
       card.classList.toggle('is-today',item.date === day);
-      card.querySelector('.broadcast-status').textContent = item.date === day ? 'HOJE' : item.date > day ? item.weekday : 'Ver no YouTube';
+      card.querySelector('.broadcast-status').textContent = item.date === day ? 'HOJE' : item.date > day ? item.weekday : 'GRAVAÇÃO';
     });
     renderRoom();
   }
