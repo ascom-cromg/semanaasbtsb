@@ -32,6 +32,8 @@
     .support{margin-top:1.15rem;color:#374c5a;font-size:.95rem}
     .error{margin:.8rem 0 0;color:#a12029;line-height:1.45}
     .error:empty{display:none}
+    .schedule{margin:0 0 1rem;line-height:1.5}
+    .schedule:empty{display:none}
     .success h2{margin:0 0 .5rem;color:#075c50;font-size:1.4rem}.success p{line-height:1.5;margin:0}
     [hidden]{display:none!important}
   </style>
@@ -41,9 +43,11 @@
     <header>
       <img class="brand" src="../assets/logo-semana-2026.png" alt="Semana ASB/TSB 2026 · CRO-MG" width="716" height="243">
       <h1>Lista de presença</h1>
-      <p class="event">2º dia · 8 de dezembro de 2026</p>
+      <p class="event" id="dia" aria-live="polite">Semana ASB/TSB 2026</p>
     </header>
     <div class="card">
+      <p class="schedule" id="status" role="status">Consultando o dia do credenciamento…</p>
+      <button id="carregar" type="button" hidden>Tentar novamente</button>
       <form id="presenca" aria-describedby="certificado">
         <p class="intro">Informe seu nome completo e use o mesmo e-mail da sua inscrição na Even3.</p>
         <div class="field">
@@ -54,12 +58,12 @@
           <label for="email">E-mail</label>
           <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="seuemail@exemplo.com" required maxlength="254">
         </div>
-        <button id="enviar" type="submit">Registrar presença</button>
+        <button id="enviar" type="submit" disabled>Registrar presença</button>
         <p class="error" id="erro" role="alert"></p>
       </form>
       <section class="success" id="confirmacao" hidden tabindex="-1">
         <h2>Presença registrada!</h2>
-        <p>Recebemos seu registro do 2º dia da Semana ASB/TSB 2026.</p>
+        <p id="registro-recebido"></p>
       </section>
       <aside class="note" id="certificado">
         <strong>Inscrição obrigatória para o certificado</strong>
@@ -70,52 +74,102 @@
     </div>
   </main>
   <script>
+    const endpoint = 'https://script.google.com/macros/s/AKfycbw19UUt5qCR-n4fDJiwYr7728PI0cVb2ValxC3fP1llWYZLBjBkPSF3Qu3jVj_-ar8amQ/exec';
     const form = document.querySelector('#presenca');
     const button = document.querySelector('#enviar');
     const error = document.querySelector('#erro');
     const confirmation = document.querySelector('#confirmacao');
+    const receipt = document.querySelector('#registro-recebido');
+    const dayLabel = document.querySelector('#dia');
+    const scheduleMessage = document.querySelector('#status');
+    const reloadButton = document.querySelector('#carregar');
+    let schedule;
+    let refreshTimer;
+    let submittedDate;
+    let submitting = false;
 
-    function retry(message) {
-      error.textContent = message;
-      button.disabled = false;
-      button.textContent = 'Registrar presença';
-      form.removeAttribute('aria-busy');
+    async function request(url, options = {}) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 30000);
+      try {
+        const response = await fetch(url, {
+          ...options,
+          credentials: 'omit',
+          signal: controller.signal
+        });
+        if (!response.ok) throw new Error('Falha no credenciamento.');
+        return await response.json();
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
+    function showSchedule(status) {
+      schedule = status;
+      dayLabel.textContent = status.label || 'Semana ASB/TSB 2026';
+      scheduleMessage.textContent = status.active ? '' : status.message;
+      reloadButton.hidden = true;
+      form.hidden = !status.active || submittedDate === status.date;
+      button.disabled = !status.active || submitting;
+      confirmation.hidden = submittedDate !== status.date;
+      clearTimeout(refreshTimer);
+      if (status.nextChangeAt) {
+        const delay = Math.min(Math.max(status.nextChangeAt - status.serverNow, 0) + 1000, 2147483647);
+        refreshTimer = setTimeout(loadSchedule, delay);
+      }
+    }
+
+    async function loadSchedule() {
+      if (submitting) {
+        refreshTimer = setTimeout(loadSchedule, 1500);
+        return;
+      }
+      reloadButton.disabled = true;
+      try {
+        showSchedule(await request(endpoint + '?status=1', { cache: 'no-store' }));
+      } catch {
+        scheduleMessage.textContent = 'Não foi possível consultar a lista de presença. Tente novamente.';
+        reloadButton.hidden = false;
+      } finally {
+        reloadButton.disabled = false;
+      }
     }
 
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
-      if (button.disabled) return;
+      if (button.disabled || !schedule?.active) return;
+      const body = new URLSearchParams(new FormData(form));
+      body.set('data', schedule.date);
       error.textContent = '';
+      submitting = true;
       button.disabled = true;
       button.textContent = 'Registrando…';
       form.setAttribute('aria-busy', 'true');
-      const body = new URLSearchParams(new FormData(form));
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 30000);
       try {
-        const response = await fetch('https://script.google.com/macros/s/AKfycbw19UUt5qCR-n4fDJiwYr7728PI0cVb2ValxC3fP1llWYZLBjBkPSF3Qu3jVj_-ar8amQ/exec', {
-          method: 'POST',
-          body,
-          credentials: 'omit',
-          signal: controller.signal
-        });
-        if (!response.ok) throw new Error('Falha no envio.');
-        const result = await response.json();
+        const result = await request(endpoint, { method: 'POST', body });
         if (result.ok !== true) {
-          retry(result.message || 'Confira seus dados e tente novamente.');
+          if (result.status) showSchedule(result.status);
+          error.textContent = result.message || 'Confira seus dados e tente novamente.';
           return;
         }
+        submittedDate = result.date;
+        receipt.textContent = 'Recebemos seu registro do ' + schedule.number + 'º dia da Semana ASB/TSB 2026.';
         form.reset();
         form.hidden = true;
-        form.removeAttribute('aria-busy');
         confirmation.hidden = false;
         confirmation.focus();
       } catch {
-        retry('Não foi possível confirmar seu registro. Tente novamente em instantes.');
+        error.textContent = 'Não foi possível confirmar seu registro. Tente novamente em instantes.';
       } finally {
-        clearTimeout(timeout);
+        submitting = false;
+        button.disabled = !schedule.active;
+        button.textContent = 'Registrar presença';
+        form.removeAttribute('aria-busy');
       }
     });
+
+    reloadButton.addEventListener('click', loadSchedule);
+    loadSchedule();
   </script>
 </body>
 </html>
