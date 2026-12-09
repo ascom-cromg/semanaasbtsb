@@ -33,7 +33,8 @@
     .error{margin:.8rem 0 0;color:#a12029;line-height:1.45}
     .error:empty{display:none}
     .schedule{margin:0 0 1rem;line-height:1.5}
-    .schedule:empty{display:none}
+    .progress{margin:.65rem 0 0;line-height:1.45;color:#425173}
+    .schedule:empty,.progress:empty{display:none}
     .success h2{margin:0 0 .5rem;color:#075c50;font-size:1.4rem}.success p{line-height:1.5;margin:0}
     [hidden]{display:none!important}
   </style>
@@ -46,8 +47,7 @@
       <p class="event" id="dia" aria-live="polite">Semana ASB/TSB 2026</p>
     </header>
     <div class="card">
-      <p class="schedule" id="status" role="status">Consultando o dia do credenciamento…</p>
-      <button id="carregar" type="button" hidden>Tentar novamente</button>
+      <p class="schedule" id="status" role="status"></p>
       <form id="presenca" aria-describedby="certificado">
         <p class="intro">Informe seu nome completo e use o mesmo e-mail da sua inscrição na Even3.</p>
         <div class="field">
@@ -59,6 +59,7 @@
           <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="seuemail@exemplo.com" required maxlength="254">
         </div>
         <button id="enviar" type="submit" disabled>Registrar presença</button>
+        <p class="progress" id="andamento" role="status"></p>
         <p class="error" id="erro" role="alert"></p>
       </form>
       <section class="success" id="confirmacao" hidden tabindex="-1">
@@ -82,23 +83,30 @@
     const receipt = document.querySelector('#registro-recebido');
     const dayLabel = document.querySelector('#dia');
     const scheduleMessage = document.querySelector('#status');
-    const reloadButton = document.querySelector('#carregar');
+    const progress = document.querySelector('#andamento');
+    const firstDay = Date.parse('2026-12-08T00:00:00-03:00');
+    const dayLength = 86400000;
+    const eventLength = 4;
+    let serverOffset = 0;
     let schedule;
     let refreshTimer;
     let submittedDate;
     let submitting = false;
 
-    async function request(url, options = {}) {
+    async function send(body) {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 30000);
       try {
-        const response = await fetch(url, {
-          ...options,
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          body,
           credentials: 'omit',
           signal: controller.signal
         });
         if (!response.ok) throw new Error('Falha no credenciamento.');
-        return await response.json();
+        const result = await response.json();
+        if (typeof result?.ok !== 'boolean') throw new Error('Resposta inesperada.');
+        return result;
       } finally {
         clearTimeout(timeout);
       }
@@ -108,36 +116,40 @@
       schedule = status;
       dayLabel.textContent = status.label || 'Semana ASB/TSB 2026';
       scheduleMessage.textContent = status.active ? '' : status.message;
-      reloadButton.hidden = true;
       form.hidden = !status.active || submittedDate === status.date;
       button.disabled = !status.active || submitting;
       confirmation.hidden = submittedDate !== status.date;
       clearTimeout(refreshTimer);
       if (status.nextChangeAt) {
         const delay = Math.min(Math.max(status.nextChangeAt - status.serverNow, 0) + 1000, 2147483647);
-        refreshTimer = setTimeout(loadSchedule, delay);
+        refreshTimer = setTimeout(updateSchedule, delay);
       }
     }
 
-    async function loadSchedule() {
-      if (submitting) {
-        refreshTimer = setTimeout(loadSchedule, 1500);
-        return;
-      }
-      reloadButton.disabled = true;
-      try {
-        showSchedule(await request(endpoint + '?status=1', { cache: 'no-store' }));
-      } catch {
-        scheduleMessage.textContent = 'Não foi possível consultar a lista de presença. Tente novamente.';
-        reloadButton.hidden = false;
-      } finally {
-        reloadButton.disabled = false;
-      }
+    function updateSchedule() {
+      if (submitting) return;
+      const serverNow = Date.now() + serverOffset;
+      const dayIndex = Math.floor((serverNow - firstDay) / dayLength);
+      const active = dayIndex >= 0 && dayIndex < eventLength;
+      const number = dayIndex + 2;
+      const date = active ? '2026-12-' + String(dayIndex + 8).padStart(2, '0') : null;
+      showSchedule({
+        active, number, date, serverNow,
+        label: active ? number + 'º dia · ' + (dayIndex + 8) + ' de dezembro de 2026' : '',
+        message: dayIndex < 0 ? 'O credenciamento estará disponível a partir de 8 de dezembro.' : 'O credenciamento da Semana ASB/TSB 2026 foi encerrado.',
+        nextChangeAt: dayIndex < 0 ? firstDay : active ? firstDay + (dayIndex + 1) * dayLength : null
+      });
     }
 
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
       if (button.disabled || !schedule?.active) return;
+      const previousDate = schedule.date;
+      updateSchedule();
+      if (schedule.date !== previousDate) {
+        error.textContent = 'A data do credenciamento mudou. Confira o dia e envie novamente.';
+        return;
+      }
       const body = new URLSearchParams(new FormData(form));
       body.set('data', schedule.date);
       error.textContent = '';
@@ -146,9 +158,26 @@
       button.textContent = 'Registrando…';
       form.setAttribute('aria-busy', 'true');
       try {
-        const result = await request(endpoint, { method: 'POST', body });
+        let result;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            result = await send(body);
+          } catch {
+            result = null;
+          }
+          if (result && !result.retryable && result.message !== 'Não foi possível confirmar seu registro. Tente novamente em instantes.') break;
+          result = null;
+          if (attempt < 2) {
+            progress.textContent = 'O envio está demorando. Vamos tentar novamente com os mesmos dados.';
+            await new Promise(resolve => setTimeout(resolve, (attempt + 1) * 1800 + Math.random() * 2200));
+          }
+        }
+        if (!result) throw new Error('Envio ainda sem confirmação.');
         if (result.ok !== true) {
-          if (result.status) showSchedule(result.status);
+          if (result.status) {
+            serverOffset = result.status.serverNow - Date.now();
+            showSchedule(result.status);
+          }
           error.textContent = result.message || 'Confira seus dados e tente novamente.';
           return;
         }
@@ -159,17 +188,21 @@
         confirmation.hidden = false;
         confirmation.focus();
       } catch {
-        error.textContent = 'Não foi possível confirmar seu registro. Tente novamente em instantes.';
+        error.textContent = 'Ainda não conseguimos confirmar sua presença. Seus dados continuam aqui. Clique em Tentar novamente.';
       } finally {
         submitting = false;
+        progress.textContent = '';
         button.disabled = !schedule.active;
-        button.textContent = 'Registrar presença';
+        button.textContent = error.textContent.startsWith('Ainda não conseguimos') ? 'Tentar novamente' : 'Registrar presença';
         form.removeAttribute('aria-busy');
+        if (schedule.nextChangeAt && Date.now() + serverOffset >= schedule.nextChangeAt) updateSchedule();
       }
     });
 
-    reloadButton.addEventListener('click', loadSchedule);
-    loadSchedule();
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) updateSchedule();
+    });
+    updateSchedule();
   </script>
 </body>
 </html>
