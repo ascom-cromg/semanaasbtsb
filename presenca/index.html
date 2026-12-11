@@ -19,8 +19,11 @@
     .intro{margin:0 0 1.4rem;line-height:1.5}
     .field{margin-bottom:1rem}
     label{display:block;font-size:.95rem;font-weight:700;margin-bottom:.45rem}
-    input{display:block;width:100%;min-height:3.15rem;padding:.75rem .85rem;border:1px solid #869aa4;border-radius:.55rem;font:inherit;color:#112534;background:#fff}
-    input::placeholder{color:#596c77;opacity:1}
+    input,select,textarea{display:block;width:100%;min-height:3.15rem;padding:.75rem .85rem;border:1px solid #869aa4;border-radius:.55rem;font:inherit;color:#112534;background:#fff}
+    input::placeholder,textarea::placeholder{color:#596c77;opacity:1}
+    textarea{resize:vertical;line-height:1.5}
+    .feedback{min-width:0;margin:1.25rem 0 0;padding:0;border:0}
+    .optional{font-weight:400;color:#425173}
     :focus-visible{outline:3px solid #006f8c;outline-offset:3px}
     button{width:100%;min-height:3.25rem;padding:.75rem 1rem;border:0;border-radius:.6rem;font:inherit;font-weight:750;cursor:pointer;background:#0b24bc;color:#fff}
     button:hover{background:#101d85}button:disabled{opacity:.7;cursor:wait}
@@ -58,6 +61,23 @@
           <label for="email">E-mail</label>
           <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="seuemail@exemplo.com" required maxlength="254">
         </div>
+        <fieldset class="feedback" id="avaliacao-evento" aria-label="Avaliação do evento" hidden disabled>
+          <div class="field">
+            <label for="avaliacao">O que você achou do evento? <span class="optional">(opcional)</span></label>
+            <select id="avaliacao" name="avaliacao">
+              <option value="">Selecione uma opção</option>
+              <option>Excelente</option>
+              <option>Bom</option>
+              <option>Regular</option>
+              <option>Ruim</option>
+              <option>Péssimo</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="comentario">Deixe seu comentário <span class="optional">(opcional)</span></label>
+            <textarea id="comentario" name="comentario" rows="5" maxlength="5000" placeholder="Escreva o que quiser compartilhar sobre o evento."></textarea>
+          </div>
+        </fieldset>
         <button id="enviar" type="submit" disabled>Registrar presença</button>
         <p class="progress" id="andamento" role="status"></p>
         <p class="error" id="erro" role="alert"></p>
@@ -84,6 +104,7 @@
     const dayLabel = document.querySelector('#dia');
     const scheduleMessage = document.querySelector('#status');
     const progress = document.querySelector('#andamento');
+    const feedback = document.querySelector('#avaliacao-evento');
     const firstDay = Date.parse('2026-12-08T00:00:00-03:00');
     const dayLength = 86400000;
     const eventLength = 4;
@@ -116,6 +137,9 @@
       schedule = status;
       dayLabel.textContent = status.label || 'Semana ASB/TSB 2026';
       scheduleMessage.textContent = status.active ? '' : status.message;
+      const showFeedback = status.active && status.date === '2026-12-11';
+      feedback.hidden = !showFeedback;
+      feedback.disabled = !showFeedback;
       form.hidden = !status.active || submittedDate === status.date;
       button.disabled = !status.active || submitting;
       confirmation.hidden = submittedDate !== status.date;
