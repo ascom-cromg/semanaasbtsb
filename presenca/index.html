@@ -24,6 +24,18 @@
     textarea{resize:vertical;line-height:1.5}
     .feedback{min-width:0;margin:1.25rem 0 0;padding:0;border:0}
     .optional{font-weight:400;color:#425173}
+    .rating{min-width:0;padding:0;border:0}
+    .rating legend{padding:0;font-size:.95rem;font-weight:700}
+    .stars{display:flex;flex-wrap:wrap;max-width:100%;margin:.2rem 0 0}
+    .stars input{position:absolute;width:1px;height:1px;min-height:0;padding:0;border:0;clip-path:inset(50%)}
+    .stars label{display:grid;place-items:center;width:44px;height:44px;margin:0;border-radius:.35rem;color:#855400;font-size:1.9rem;line-height:1;cursor:pointer}
+    .stars label::before{content:'☆'}
+    .stars label.is-filled::before,.stars input:checked+label::before{content:'★'}
+    .stars label:hover{background:#fff4db}
+    .stars input:focus-visible+label{outline:3px solid #006f8c;outline-offset:-3px}
+    .rating-answer{display:flex;align-items:center;gap:1rem;min-height:1.65rem;color:#425173;font-size:.9rem}
+    .clear-rating{width:auto;min-height:0;padding:.15rem 0;border-radius:0;background:none;color:#075c50;font-size:.9rem;text-decoration:underline;text-underline-offset:.2em}
+    .clear-rating:hover{background:none;color:#043e36}
     :focus-visible{outline:3px solid #006f8c;outline-offset:3px}
     button{width:100%;min-height:3.25rem;padding:.75rem 1rem;border:0;border-radius:.6rem;font:inherit;font-weight:750;cursor:pointer;background:#0b24bc;color:#fff}
     button:hover{background:#101d85}button:disabled{opacity:.7;cursor:wait}
@@ -62,17 +74,25 @@
           <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="seuemail@exemplo.com" required maxlength="254">
         </div>
         <fieldset class="feedback" id="avaliacao-evento" aria-label="Avaliação do evento" hidden disabled>
-          <div class="field">
-            <label for="avaliacao">O que você achou do evento? <span class="optional">(opcional)</span></label>
-            <select id="avaliacao" name="avaliacao">
-              <option value="">Selecione uma opção</option>
-              <option>Excelente</option>
-              <option>Bom</option>
-              <option>Regular</option>
-              <option>Ruim</option>
-              <option>Péssimo</option>
-            </select>
-          </div>
+          <fieldset class="field rating" id="estrelas-avaliacao">
+            <legend>O que você achou do evento? <span class="optional">(opcional)</span></legend>
+            <div class="stars">
+              <input type="radio" name="avaliacao" id="estrela-1" value="Péssimo" aria-label="1 estrela, Péssimo">
+              <label for="estrela-1" title="Péssimo"></label>
+              <input type="radio" name="avaliacao" id="estrela-2" value="Ruim" aria-label="2 estrelas, Ruim">
+              <label for="estrela-2" title="Ruim"></label>
+              <input type="radio" name="avaliacao" id="estrela-3" value="Regular" aria-label="3 estrelas, Regular">
+              <label for="estrela-3" title="Regular"></label>
+              <input type="radio" name="avaliacao" id="estrela-4" value="Bom" aria-label="4 estrelas, Bom">
+              <label for="estrela-4" title="Bom"></label>
+              <input type="radio" name="avaliacao" id="estrela-5" value="Excelente" aria-label="5 estrelas, Excelente">
+              <label for="estrela-5" title="Excelente"></label>
+            </div>
+            <div class="rating-answer">
+              <span id="resumo-avaliacao" aria-live="polite">Escolha de 1 a 5 estrelas</span>
+              <button class="clear-rating" id="limpar-avaliacao" type="button" hidden>Limpar</button>
+            </div>
+          </fieldset>
           <div class="field">
             <label for="comentario">Deixe seu comentário <span class="optional">(opcional)</span></label>
             <textarea id="comentario" name="comentario" rows="5" maxlength="5000" placeholder="Escreva o que quiser compartilhar sobre o evento."></textarea>
@@ -105,6 +125,10 @@
     const scheduleMessage = document.querySelector('#status');
     const progress = document.querySelector('#andamento');
     const feedback = document.querySelector('#avaliacao-evento');
+    const rating = document.querySelector('#estrelas-avaliacao');
+    const stars = Array.from(rating.querySelectorAll('input[type="radio"]'));
+    const ratingSummary = document.querySelector('#resumo-avaliacao');
+    const clearRating = document.querySelector('#limpar-avaliacao');
     const firstDay = Date.parse('2026-12-08T00:00:00-03:00');
     const dayLength = 86400000;
     const eventLength = 4;
@@ -113,6 +137,15 @@
     let refreshTimer;
     let submittedDate;
     let submitting = false;
+
+    function showStars() {
+      const selectedIndex = stars.findIndex(star => star.checked);
+      stars.forEach((star, index) => {
+        star.nextElementSibling.classList.toggle('is-filled', index <= selectedIndex);
+      });
+      ratingSummary.textContent = stars[selectedIndex]?.value || 'Escolha de 1 a 5 estrelas';
+      clearRating.hidden = selectedIndex === -1;
+    }
 
     async function send(body) {
       const controller = new AbortController();
@@ -208,6 +241,7 @@
         submittedDate = result.date;
         receipt.textContent = 'Recebemos seu registro do ' + schedule.number + 'º dia da Semana ASB/TSB 2026.';
         form.reset();
+        showStars();
         form.hidden = true;
         confirmation.hidden = false;
         confirmation.focus();
@@ -223,9 +257,17 @@
       }
     });
 
+    rating.addEventListener('change', showStars);
+    clearRating.addEventListener('click', () => {
+      const selected = stars.find(star => star.checked);
+      if (selected) selected.checked = false;
+      showStars();
+      stars[0].focus();
+    });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) updateSchedule();
     });
+    showStars();
     updateSchedule();
   </script>
 </body>
